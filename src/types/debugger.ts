@@ -3,7 +3,7 @@ import { GraphData } from './graph';
 
 export interface Variable {
   name: string;
-  value: any;
+  value: unknown;
   changed: boolean;
   type?: string;  // For type information
   scope?: string; // For scope tracking
@@ -11,7 +11,7 @@ export interface Variable {
 
 export interface StackFrame {
   name: string;
-  variables: Record<string, any>;
+  variables: Record<string, unknown>;
   startLine: number;
   returnLine: number;
 }

@@ -15,12 +15,12 @@ import {
 } from 'lucide-react';
 
 interface ControlPanelProps {
-  onStepBack: () => void;
-  onStepForward: () => void;
-  onPlay: () => void;
-  onPause: () => void;
-  onReset: () => void;
-  onCheckpoint: () => void;
+  onStepBack?: () => void;
+  onStepForward?: () => void;
+  onPlay?: () => void;
+  onPause?: () => void;
+  onReset?: () => void;
+  onCheckpoint?: () => void;
   onJumpToCheckpoint?: () => void;
   isPlaying: boolean;
   onExport?: () => void;
@@ -49,10 +49,10 @@ const ControlPanel: React.FC<ControlPanelProps> = ({
         <Button
           variant="outline"
           size="icon"
-          onClick={onStepBack}
+          onClick={() => onStepBack?.()}
           className="control-button"
           title="Step Backward"
-          disabled={isDisabled}
+          disabled={isDisabled || !onStepBack}
         >
           <StepBack className="h-4 w-4" />
         </Button>
@@ -61,10 +61,10 @@ const ControlPanel: React.FC<ControlPanelProps> = ({
           <Button
             variant="outline"
             size="icon"
-            onClick={onPause}
+            onClick={() => onPause?.()}
             className="control-button"
             title="Pause Execution"
-            disabled={isDisabled}
+            disabled={isDisabled || !onPause}
           >
             <Pause className="h-4 w-4" />
           </Button>
@@ -72,10 +72,10 @@ const ControlPanel: React.FC<ControlPanelProps> = ({
           <Button
             variant="outline"
             size="icon"
-            onClick={onPlay}
+            onClick={() => onPlay?.()}
             className="control-button"
             title="Start Execution"
-            disabled={isDisabled}
+            disabled={isDisabled || !onPlay}
           >
             <Play className="h-4 w-4" />
           </Button>
@@ -84,10 +84,10 @@ const ControlPanel: React.FC<ControlPanelProps> = ({
         <Button
           variant="outline"
           size="icon"
-          onClick={onStepForward}
+          onClick={() => onStepForward?.()}
           className="control-button"
           title="Step Forward"
-          disabled={isDisabled}
+          disabled={isDisabled || !onStepForward}
         >
           <StepForward className="h-4 w-4" />
         </Button>
@@ -111,10 +111,10 @@ const ControlPanel: React.FC<ControlPanelProps> = ({
       <Button
         variant="outline"
         size="icon"
-        onClick={onReset}
+        onClick={() => onReset?.()}
         className="control-button"
         title="Reset Execution"
-        disabled={isDisabled}
+        disabled={isDisabled || !onReset}
       >
         <RotateCcw className="h-4 w-4" />
       </Button>
@@ -122,10 +122,10 @@ const ControlPanel: React.FC<ControlPanelProps> = ({
       <Button
         variant="outline"
         size="icon"
-        onClick={onCheckpoint}
+        onClick={() => onCheckpoint?.()}
         className="control-button"
         title="Create Checkpoint"
-        disabled={isDisabled}
+        disabled={isDisabled || !onCheckpoint}
       >
         <Flag className="h-4 w-4" />
       </Button>

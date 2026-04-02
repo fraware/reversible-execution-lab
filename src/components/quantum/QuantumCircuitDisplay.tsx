@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import QuantumCircuitVisualizer from '@/components/QuantumCircuitVisualizer';
 import { QuantumCircuit, QuantumCircuitName } from '@/types/quantum';
 

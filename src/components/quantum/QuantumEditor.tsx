@@ -2,9 +2,7 @@
 import React from 'react';
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/use-toast";
-import { parseQuantumCode, sampleQuantumCodes } from '@/lib/quantumCodeParser';
-import { QuantumCircuit } from '@/types/quantum';
+import { sampleQuantumCodes } from '@/lib/quantumCodeParser';
 
 interface QuantumEditorProps {
   quantumCode: string;

@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, ArrowRight, Github, User, Bot, Cpu, Bookmark, Eye, ArrowLeftRight } from 'lucide-react';
+import { ArrowRight, Github, User, Bot, Cpu, Bookmark, Eye, ArrowLeftRight } from 'lucide-react';
 import QuantumDemoSection from '@/components/QuantumDemoSection';
 
 const Project: React.FC = () => {

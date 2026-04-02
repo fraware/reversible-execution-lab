@@ -1,10 +1,15 @@
-
 import { ExecutionState, Variable, StackFrame, CheckpointData } from '@/types/debugger';
 import { analyzeObjectRelationships, generateGraphData } from './objectRelationshipAnalyzer';
-import { GraphData } from '@/types/graph';
+import { evaluateSafeNumericExpression } from '@/lib/safeExpression';
 
-// For performance optimization with large datasets or complex algorithms
-const EXECUTION_THROTTLE_MS = 50;
+const DEFAULT_STEP_DELAY_MS = 50;
+
+export interface ExecuteCodeOptions {
+  /** Stop before executing line index `targetLine` (0-based line index in the split source). */
+  targetLine?: number;
+  signal?: AbortSignal;
+  stepDelayMs?: number;
+}
 
 /**
  * Analyzes code to extract variable declarations and scope information
@@ -34,7 +39,7 @@ export function analyzeCode(code: string): {
   
   // Detect loops (simplified)
   const lines = code.split('\n');
-  let openLoops: number[] = [];
+  const openLoops: number[] = [];
   
   lines.forEach((line, index) => {
     if (line.includes('for (') || line.includes('while (')) {
@@ -55,12 +60,11 @@ export function analyzeCode(code: string): {
 export function executeCode(
   code: string,
   onStateChange: (state: ExecutionState) => void,
-  targetLine?: number
+  options?: ExecuteCodeOptions
 ): Promise<ExecutionState[]> {
   return new Promise((resolve) => {
     const states: ExecutionState[] = [];
     const lines = code.split('\n');
-    const { variables } = analyzeCode(code);
     
     // Scope management for nested function calls and blocks
     const callStack: StackFrame[] = [
@@ -71,24 +75,24 @@ export function executeCode(
     let currentScope = callStack[0];
     let lineIndex = 0;
     let isComplete = false;
-    let previousGraphData: GraphData | null = null;
-
-    // For handling recursive functions with clean tracking
-    const executionContext = {
-      variables: {} as Record<string, any>,
-      lineMapping: new Map<number, number>(),
-      executionCount: 0
-    };
     
     // Process execution line by line
+    const stepDelay = options?.stepDelayMs ?? DEFAULT_STEP_DELAY_MS;
+
     const processNextLine = () => {
+      if (options?.signal?.aborted) {
+        isComplete = true;
+        resolve(states);
+        return;
+      }
+
       if (lineIndex >= lines.length || isComplete) {
         isComplete = true;
         resolve(states);
         return;
       }
       
-      if (targetLine !== undefined && lineIndex > targetLine) {
+      if (options?.targetLine !== undefined && lineIndex > options.targetLine) {
         resolve(states);
         return;
       }
@@ -109,22 +113,24 @@ export function executeCode(
         const varName = parts[0].replace('var ', '').replace('let ', '').replace('const ', '');
         
         try {
-          // Simplified evaluation - would be more sophisticated in real implementation
-          let value = parts[1].replace(';', '');
-          
-          // Handle simple numeric expressions
-          if (value.match(/^[\d\+\-\*\/\(\)\s]+$/)) {
-            value = eval(value);
+          const rhsRaw = parts[1].replace(';', '').trim();
+          let value: string | number = rhsRaw;
+
+          if (/^[\d+\-*/().\s]+$/.test(rhsRaw) && /[\d.]/.test(rhsRaw)) {
+            try {
+              value = evaluateSafeNumericExpression(rhsRaw);
+            } catch {
+              /* keep as string literal if not a pure numeric expression */
+            }
           }
-          
-          // Store variable in current scope
+
           currentScope.variables[varName] = value;
           
-          // Track if this variable changed from its previous value
-          const variableChanged = 
-            states.length > 0 && 
-            currentScope.variables[varName] !== 
-            (states[states.length - 1].callStack[states[states.length - 1].callStack.length - 1].variables[varName]);
+          const lastState = states[states.length - 1];
+          const prevFrame = lastState?.callStack[lastState.callStack.length - 1];
+          const prevVal = prevFrame?.variables[varName];
+          const variableChanged =
+            states.length > 0 && currentScope.variables[varName] !== prevVal;
           
           // Build variable state for this execution step
           const variableState: Variable[] = Object.entries(currentScope.variables).map(([name, value]) => ({
@@ -151,9 +157,6 @@ export function executeCode(
           
           // Notify listener of state change
           onStateChange(newState);
-          
-          // Update previous graph data for comparison
-          previousGraphData = graphData;
         } catch (e) {
           console.error(`Execution error at line ${lineIndex + 1}:`, e);
         }
@@ -191,8 +194,7 @@ export function executeCode(
       
       lineIndex++;
       
-      // Use throttling for performance with complex code
-      setTimeout(processNextLine, EXECUTION_THROTTLE_MS);
+      setTimeout(processNextLine, stepDelay);
     };
     
     // Start execution process
@@ -204,26 +206,22 @@ export function executeCode(
  * Calculate approximate memory usage of variables
  * For scientific debugging, memory tracking is important
  */
-function calculateMemoryUsage(variables: Record<string, any>): number {
+function calculateMemoryUsage(variables: Record<string, unknown>): number {
   let bytes = 0;
   
   Object.entries(variables).forEach(([key, value]) => {
-    // Account for property name
     bytes += key.length * 2;
     
-    // Handle different types of values
     if (typeof value === 'string') {
       bytes += value.length * 2;
     } else if (typeof value === 'number') {
-      bytes += 8; // 64-bit number
+      bytes += 8;
     } else if (typeof value === 'boolean') {
       bytes += 4;
     } else if (Array.isArray(value)) {
-      // Simplified array size calculation
-      bytes += 8 + (value.length * 8);
+      bytes += 8 + value.length * 8;
     } else if (typeof value === 'object' && value !== null) {
-      // Recursive calculation for nested objects
-      bytes += 8 + calculateMemoryUsage(value);
+      bytes += 8 + calculateMemoryUsage(value as Record<string, unknown>);
     }
   });
   

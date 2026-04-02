@@ -4,7 +4,7 @@ export interface GraphNode {
   id: string;
   label: string;
   type: 'primitive' | 'object' | 'array' | 'function' | 'execution';
-  data: any;
+  data: unknown;
   metadata?: {
     address?: string;
     size?: number;
@@ -44,7 +44,7 @@ export interface ExecutionTracePoint {
 
 export interface ObjectRelationshipData {
   variables: Variable[];
-  objects: Record<string, any>;
+  objects: Record<string, unknown>;
   references: Array<{
     from: string;
     to: string;

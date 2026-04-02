@@ -1,5 +1,16 @@
-import { supabase, logSupabaseResponse } from './supabase';
+import { supabase } from '@/integrations/supabase/client';
+import type { Json } from '@/integrations/supabase/types';
 import { DebuggingSession, CheckpointData, ExecutionState, ExecutionStatistics } from '@/types/debugger';
+
+function jsonToNumberRecord(j: Json): Record<string, number> {
+  if (typeof j === "object" && j !== null && !Array.isArray(j)) {
+    return j as Record<string, number>;
+  }
+  if (typeof j === "string") {
+    return JSON.parse(j || "{}") as Record<string, number>;
+  }
+  return {};
+}
 
 export interface SessionResponse {
   data?: DebuggingSession;
@@ -30,12 +41,16 @@ export const debuggerService = {
         };
       }
       
+      if (!session.userId) {
+        return { error: new Error('userId is required to save a session') };
+      }
+
       const { data, error } = await supabase
         .from('debugging_sessions')
         .upsert({
           user_id: session.userId,
-          code: session.code,
-          name: session.name,
+          code: session.code ?? null,
+          name: session.name ?? null,
           language: session.language || 'python',
           last_accessed: new Date().toISOString(),
         }, { onConflict: 'id' })
@@ -50,9 +65,9 @@ export const debuggerService = {
         data: data?.[0] ? {
           id: data[0].id,
           userId: data[0].user_id,
-          code: data[0].code,
-          name: data[0].name,
-          language: data[0].language,
+          code: data[0].code ?? '',
+          name: data[0].name ?? '',
+          language: data[0].language ?? 'python',
           createdAt: new Date(data[0].created_at),
           lastAccessed: new Date(data[0].last_accessed),
           checkpoints: []
@@ -78,8 +93,8 @@ export const debuggerService = {
       data: data.map(session => ({
         id: session.id,
         userId: session.user_id,
-        code: session.code,
-        name: session.name,
+        code: session.code ?? '',
+        name: session.name ?? '',
         language: session.language || 'python',
         createdAt: new Date(session.created_at),
         lastAccessed: new Date(session.last_accessed),
@@ -105,8 +120,8 @@ export const debuggerService = {
       data: {
         id: data.id,
         userId: data.user_id,
-        code: data.code,
-        name: data.name,
+        code: data.code ?? '',
+        name: data.name ?? '',
         language: data.language || 'python',
         createdAt: new Date(data.created_at),
         lastAccessed: new Date(data.last_accessed),
@@ -159,14 +174,18 @@ export const debuggerService = {
         return { error: new Error('Database setup incomplete. Please ensure checkpoints table exists.') };
       }
       
+      if (checkpoint.sessionId === undefined || checkpoint.lineNumber === undefined) {
+        return { error: new Error('sessionId and lineNumber are required to save a checkpoint') };
+      }
+
       const { data, error } = await supabase
         .from('checkpoints')
         .upsert({
-          id: checkpoint.id,
+          ...(checkpoint.id ? { id: checkpoint.id } : {}),
           session_id: checkpoint.sessionId,
           line_number: checkpoint.lineNumber,
           variables: checkpoint.state || '{}',
-          notes: checkpoint.notes || `Checkpoint at line ${checkpoint.lineNumber}`,
+          notes: checkpoint.notes ?? `Checkpoint at line ${checkpoint.lineNumber}`,
           memory_snapshot: checkpoint.memorySnapshot || 0
         }, { onConflict: 'id' })
         .select();
@@ -183,7 +202,7 @@ export const debuggerService = {
           lineNumber: data[0].line_number,
           state: data[0].variables,
           timestamp: new Date(data[0].created_at),
-          notes: data[0].notes,
+          notes: data[0].notes ?? undefined,
           memorySnapshot: data[0].memory_snapshot
         } : undefined, 
         error: undefined 
@@ -210,7 +229,7 @@ export const debuggerService = {
         lineNumber: cp.line_number,
         state: cp.variables,
         timestamp: new Date(cp.created_at),
-        notes: cp.notes,
+        notes: cp.notes ?? undefined,
         memorySnapshot: cp.memory_snapshot
       })), 
       error: null 
@@ -263,8 +282,8 @@ export const debuggerService = {
         session_id: sessionId,
         total_execution_time: stats.totalExecutionTime,
         peak_memory_usage: stats.peakMemoryUsage,
-        variable_changes: JSON.stringify(stats.variableChanges),
-        line_execution_count: JSON.stringify(stats.lineExecutionCount),
+        variable_changes: stats.variableChanges,
+        line_execution_count: stats.lineExecutionCount,
         created_at: new Date().toISOString()
       }, { onConflict: 'session_id' })
       .select();
@@ -283,8 +302,8 @@ export const debuggerService = {
       data: {
         totalExecutionTime: data.total_execution_time,
         peakMemoryUsage: data.peak_memory_usage,
-        variableChanges: JSON.parse(data.variable_changes || '{}'),
-        lineExecutionCount: JSON.parse(data.line_execution_count || '{}')
+        variableChanges: jsonToNumberRecord(data.variable_changes),
+        lineExecutionCount: jsonToNumberRecord(data.line_execution_count)
       },
       error: null
     };
@@ -297,7 +316,7 @@ export const debuggerService = {
       const state2 = JSON.parse(checkpoint2.state) as ExecutionState;
       
       const differences = {
-        variables: {} as Record<string, { old: any, new: any }>,
+        variables: {} as Record<string, { old: unknown; new: unknown }>,
         memoryDifference: state2.memory - state1.memory,
         timeDifference: new Date(state2.timestamp).getTime() - new Date(state1.timestamp).getTime()
       };

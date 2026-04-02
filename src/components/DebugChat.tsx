@@ -15,11 +15,11 @@ interface Message {
 
 interface DebugChatProps {
   code: string;
-  variables: Array<{ name: string; value: any; changed: boolean; }>;
+  variables: Array<{ name: string; value: unknown; changed: boolean }>;
   currentLine: number;
 }
 
-const DebugChat: React.FC<DebugChatProps> = ({ code, variables, currentLine }) => {
+const DebugChat: React.FC<DebugChatProps> = ({ code: _code, variables, currentLine }) => {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',

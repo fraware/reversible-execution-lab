@@ -133,7 +133,7 @@ function drawQuantumCircuit(
       case 'X':
       case 'Y':
       case 'Z':
-        drawSingleQubitGate(ctx, gate.type, x, padding + gate.control * qubitSpacing, isHighlighted);
+        drawSingleQubitGate(ctx, gate.type, x, padding + (gate.control ?? 0) * qubitSpacing, isHighlighted);
         break;
       case 'CNOT':
         if (typeof gate.control === 'number' && typeof gate.target === 'number') {

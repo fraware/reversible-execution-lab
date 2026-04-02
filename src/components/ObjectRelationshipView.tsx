@@ -159,7 +159,9 @@ const ObjectRelationshipView: React.FC<ObjectRelationshipViewProps> = ({ executi
                   <div>
                     <h3 className="text-sm font-medium mb-1">Elements</h3>
                     <div className="text-sm bg-muted/50 p-2 rounded">
-                      <div className="font-medium mb-1">Length: {selectedNode.data?.length || 0}</div>
+                      <div className="font-medium mb-1">
+                        Length: {Array.isArray(selectedNode.data) ? selectedNode.data.length : 0}
+                      </div>
                       <pre className="whitespace-pre-wrap font-mono text-xs">
                         {JSON.stringify(selectedNode.data, null, 2)}
                       </pre>

@@ -9,9 +9,9 @@ let objectIdCounter = 0;
  * Analyzes variables and extracts object relationships
  */
 export function analyzeObjectRelationships(variables: Variable[]): ObjectRelationshipData {
-  const objects: Record<string, any> = {};
+  const objects: Record<string, unknown> = {};
   const references: Array<{ from: string, to: string, type: string }> = [];
-  const processed = new Set<any>();
+  const processed = new Set<unknown>();
 
   // Reset counter for each analysis to avoid memory leaks
   objectIdCounter = 0;
@@ -32,11 +32,11 @@ export function analyzeObjectRelationships(variables: Variable[]): ObjectRelatio
  * Recursively extracts objects and their relationships
  */
 function extractObjects(
-  path: string,
-  value: any,
-  objects: Record<string, any>,
+  _path: string,
+  value: unknown,
+  objects: Record<string, unknown>,
   references: Array<{ from: string, to: string, type: string }>,
-  processed: Set<any>,
+  processed: Set<unknown>,
   parentPath?: string
 ): void {
   // Handle primitives and null
@@ -81,8 +81,7 @@ function extractObjects(
       }
     });
   } else {
-    // Handle regular objects
-    Object.entries(value).forEach(([key, prop]) => {
+    Object.entries(value as Record<string, unknown>).forEach(([key, prop]) => {
       if (prop !== null && typeof prop === 'object') {
         extractObjects(`${objId}.${key}`, prop, objects, references, processed, objId);
       }
@@ -93,7 +92,7 @@ function extractObjects(
 /**
  * Gets or creates a unique ID for an object
  */
-function getObjectId(obj: any, objects: Record<string, any>): string {
+function getObjectId(obj: unknown, objects: Record<string, unknown>): string {
   // Try to find if this object is already in our registry
   for (const [id, value] of Object.entries(objects)) {
     if (value === obj) return id;

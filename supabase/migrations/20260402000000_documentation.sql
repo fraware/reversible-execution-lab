@@ -1,0 +1,3 @@
+-- Schema for debugging_sessions, checkpoints, and execution_statistics should be created
+-- in the Supabase SQL editor or via follow-up migrations. Enable RLS on all tables and
+-- add policies that restrict rows to auth.uid() matching user_id / session ownership.

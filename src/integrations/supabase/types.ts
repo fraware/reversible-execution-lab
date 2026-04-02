@@ -9,13 +9,105 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      [_ in never]: never
+      debugging_sessions: {
+        Row: {
+          id: string
+          user_id: string
+          code: string | null
+          name: string | null
+          language: string | null
+          created_at: string
+          last_accessed: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          code?: string | null
+          name?: string | null
+          language?: string | null
+          created_at?: string
+          last_accessed?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          code?: string | null
+          name?: string | null
+          language?: string | null
+          created_at?: string
+          last_accessed?: string
+        }
+        Relationships: []
+      }
+      checkpoints: {
+        Row: {
+          id: string
+          session_id: string
+          line_number: number
+          variables: string
+          notes: string | null
+          memory_snapshot: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          session_id: string
+          line_number: number
+          variables?: string
+          notes?: string | null
+          memory_snapshot?: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          session_id?: string
+          line_number?: number
+          variables?: string
+          notes?: string | null
+          memory_snapshot?: number
+          created_at?: string
+        }
+        Relationships: []
+      }
+      execution_statistics: {
+        Row: {
+          id: string
+          session_id: string
+          total_execution_time: number
+          peak_memory_usage: number
+          variable_changes: Json
+          line_execution_count: Json
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          session_id: string
+          total_execution_time: number
+          peak_memory_usage: number
+          variable_changes?: Json
+          line_execution_count?: Json
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          session_id?: string
+          total_execution_time?: number
+          peak_memory_usage?: number
+          variable_changes?: Json
+          line_execution_count?: Json
+          created_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      execute_sql: {
+        Args: { sql_query: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

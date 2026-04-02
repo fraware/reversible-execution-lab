@@ -1,23 +1,23 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ControlPanel from '@/components/ControlPanel';
 import CodeViewer from '@/components/CodeViewer';
 import StateViewer from '@/components/StateViewer';
-import DebugChat from '@/components/DebugChat';
 import ExecutionTraceVisualizer from '@/components/ExecutionTraceVisualizer';
 import ObjectRelationshipView from '@/components/ObjectRelationshipView';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from '@/contexts/AuthContext';
 import { debuggerService, createExecutionStatisticsTable } from '@/lib/debuggerService';
-import { executeCode, createCheckpoint, restoreFromCheckpoint, analyzeCode } from '@/lib/executionEngine';
-import { ExecutionState, CheckpointData, Variable } from '@/types/debugger';
+import { createCheckpoint, restoreFromCheckpoint, analyzeCode } from '@/lib/executionEngine';
+import { lineScanExecutionBackend } from '@/lib/executionBackend';
+import { ExecutionState, CheckpointData } from '@/types/debugger';
 import { parseQuantumCode, sampleQuantumCodes } from '@/lib/quantumCodeParser';
 import { QuantumCircuit } from '@/types/quantum';
 import { useToast } from '@/components/ui/use-toast';
-import { Save, FileDown, Bookmark, RotateCcw, Share2, Cpu, Code, Play, Pause } from 'lucide-react';
+import { Save } from 'lucide-react';
 
 // Import the new quantum components
 import QuantumEditor from '@/components/quantum/QuantumEditor';
@@ -127,7 +127,7 @@ const Index = () => {
   const [isCodeAnalyzed, setIsCodeAnalyzed] = useState(false);
   const [isSessionSaving, setIsSessionSaving] = useState(false); // Fixed: Initialize with a boolean value
   const [activeTab, setActiveTab] = useState("code");
-  const [showCheckpointsDialog, setShowCheckpointsDialog] = useState(false);
+  const checkpointsSectionRef = useRef<HTMLDivElement>(null);
   const [visualizationMode, setVisualizationMode] = useState<'state' | 'trace' | 'graph' | 'quantum'>('state');
   const [currentQuantumCircuit, setCurrentQuantumCircuit] = useState<string>('bell');
 
@@ -191,6 +191,8 @@ const Index = () => {
       
       initSession();
     }
+    // Session bootstrap: avoid re-running when analyzeAndUpdateState identity changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional
   }, [user, toast, code, language]);
   
   // Code analysis
@@ -234,18 +236,22 @@ const Index = () => {
   useEffect(() => {
     if (!isPlaying || !isCodeAnalyzed) return;
     
-    let executionTimer: number;
+    const abort = new AbortController();
     
     const runExecution = async () => {
       const startTime = performance.now();
       let peakMemory = 0;
       
-      const states = await executeCode(code, (state) => {
+      const states = await lineScanExecutionBackend.execute(
+        code,
+        (state) => {
         setCurrentState(state);
         setCurrentLine(state.line);
         peakMemory = Math.max(peakMemory, state.memory || 0);
         setMemoryUsage(peakMemory);
-      }, undefined);
+      },
+        { signal: abort.signal, stepDelayMs: executionSpeed }
+      );
       
       const endTime = performance.now();
       setExecutionTime(endTime - startTime);
@@ -279,9 +285,9 @@ const Index = () => {
     runExecution();
     
     return () => {
-      clearTimeout(executionTimer);
+      abort.abort();
     };
-  }, [isPlaying, code, isCodeAnalyzed, sessionId]);
+  }, [isPlaying, code, isCodeAnalyzed, sessionId, executionSpeed]);
   
   // Navigation functions
   const handleStepBack = () => {
@@ -300,7 +306,9 @@ const Index = () => {
 
   const handleStepForward = () => {
     if (allStates.length === 0) {
-      executeCode(code, (state) => {
+      lineScanExecutionBackend.execute(
+        code,
+        (state) => {
         const prevVariables = currentState?.variables || [];
         const newVariables = state.variables.map(v => {
           const prevVar = prevVariables.find(pv => pv.name === v.name);
@@ -322,7 +330,9 @@ const Index = () => {
         setCurrentState(updatedState);
         setCurrentLine(state.line);
         setMemoryUsage(state.memory || 0);
-      }, currentLine + 1).then(states => {
+      },
+        { targetLine: currentLine + 1, stepDelayMs: executionSpeed }
+      ).then(states => {
         setAllStates(prevStates => {
           const newStates = [...prevStates];
           states.forEach(state => {
@@ -463,7 +473,7 @@ const Index = () => {
   };
   
   const handleJumpToCheckpoint = () => {
-    setShowCheckpointsDialog(true);
+    checkpointsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
   
   const handleRestoreCheckpoint = (checkpoint: CheckpointData) => {
@@ -487,7 +497,6 @@ const Index = () => {
       
       setCurrentState(state);
       setCurrentLine(state.line);
-      setShowCheckpointsDialog(false);
       
       // Find matching state in allStates by line number
       const stateIndex = allStates.findIndex(s => s.line === state.line);
@@ -616,12 +625,6 @@ const Index = () => {
     }
   };
 
-  // Load sample quantum code
-  const handleLoadSampleQuantumCode = (sampleName: keyof typeof sampleQuantumCodes) => {
-    setQuantumCode(sampleQuantumCodes[sampleName]);
-    handleUpdateQuantumCircuit();
-  };
-
   const handleLogout = async () => {
     await signOut();
     navigate('/login');
@@ -739,7 +742,7 @@ const Index = () => {
             )}
             
             {!isQuantumMode && checkpoints.length > 0 && (
-              <div className="glass-panel rounded-lg p-4 animate-fade-in">
+              <div ref={checkpointsSectionRef} className="glass-panel rounded-lg p-4 animate-fade-in">
                 <h3 className="text-lg font-semibold mb-2">Checkpoints</h3>
                 <div className="flex flex-wrap gap-2">
                   {checkpoints.map((cp) => (
